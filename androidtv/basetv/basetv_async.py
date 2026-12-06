@@ -376,10 +376,15 @@ class BaseTVAsync(BaseTV):
         """
         output = await self._adb.shell(constants.CMD_SCREEN_ON_AWAKE_WAKE_LOCK_SIZE)
 
-        # Power service might sometimes reply with "Failed to write while dumping service". If this happens,
-        # retry the request, up to three times.
+        # Retry failed dumps only if the parsed power flags are incomplete.
+        # A harmless display broken-pipe diagnostic can accompany valid flags.
         retries_left = 3
-        while output is not None and "Failed to write while dumping service" in output and retries_left > 0:
+        while (
+            output is not None
+            and "Failed to write while dumping service" in output
+            and retries_left > 0
+            and None in self._screen_on_awake_wake_lock_size(output)[:2]
+        ):
             output = await self._adb.shell(constants.CMD_SCREEN_ON_AWAKE_WAKE_LOCK_SIZE)
             retries_left -= 1
 

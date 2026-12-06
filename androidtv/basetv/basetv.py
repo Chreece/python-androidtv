@@ -828,6 +828,15 @@ class BaseTV(object):  # pylint: disable=too-few-public-methods
         if output == "":
             return False, False, None
 
+        # ADB's legacy shell merges stderr into stdout. A display dump can
+        # report a broken pipe after finding a match, before either flag or
+        # between the flags. Preserve the actual flags in that case.
+        output = re.sub(r"Failed to write while dumping service display: Broken pipe\r?\n", "", output)
+        if not output or output[0] not in "01" or "Failed to write while dumping service" in output:
+            return None, None, None
+        if len(output) > 1 and output[1] not in "01":
+            return None, None, None
+
         screen_on = output[0] == "1"
         awake = None if len(output) < 2 else output[1] == "1"
         wake_lock_size = None if len(output) < 3 else BaseTV._wake_lock_size(output[2:])

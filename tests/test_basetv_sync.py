@@ -835,6 +835,21 @@ class TestBaseTVSyncPython(unittest.TestCase):
         )[self.PATCH_KEY]:
             self.assertTupleEqual(self.btv.screen_on_awake_wake_lock_size(), (True, True, 2))
 
+        warning = "Failed to write while dumping service display: Broken pipe\n"
+        for response, expected in (
+            (warning + "11Wake Locks: size=6", (True, True, 6)),
+            ("1" + warning + "1Wake Locks: size=6", (True, True, 6)),
+            ("11" + warning + "Wake Locks: size=6", (True, True, 6)),
+            (warning + "00Wake Locks: size=0", (False, False, 0)),
+            (warning.replace("\n", "\r\n") + "10Wake Locks: size=2", (True, False, 2)),
+        ):
+            with patchers.patch_shell([response, "00"])[self.PATCH_KEY]:
+                self.assertTupleEqual(self.btv.screen_on_awake_wake_lock_size(), expected)
+
+        for response in (warning, "Failed to write while dumping service power: Broken pipe", "invalid"):
+            with patchers.patch_shell(response)[self.PATCH_KEY]:
+                self.assertTupleEqual(self.btv.screen_on_awake_wake_lock_size(), (None, None, None))
+
     def test_state_detection_rules_validator(self):
         """Check that the ``state_detection_rules_validator`` function works correctly."""
         with patchers.patch_connect(True)["python"], patchers.patch_shell("")["python"]:

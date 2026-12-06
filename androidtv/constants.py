@@ -99,8 +99,13 @@ CMD_DEFINE_CURRENT_APP_VARIABLE11 = (
 
 #: Assign focused application identifier to ``CURRENT_APP`` variable for an Android 12 device
 CMD_DEFINE_CURRENT_APP_VARIABLE12 = (
-    "CURRENT_APP=$(dumpsys window windows | grep -E 'mCurrentFocus|mFocusedApp|mObscuringWindow') && "
-    + CMD_PARSE_CURRENT_APP11
+    # Some Android 12 firmware (e.g. Sony BRAVIA) exposes focus only in window displays.
+    # Keep the original result and exit status if neither query yields an app component.
+    "CURRENT_APP=$(WINDOW_FOCUS=$(dumpsys window windows | grep -E 'mCurrentFocus|mFocusedApp|mObscuringWindow'); "
+    "WINDOW_FOCUS_STATUS=$?; "
+    "case $WINDOW_FOCUS in */*) printf '%s\\n' \"$WINDOW_FOCUS\" ;; "
+    "*) dumpsys window displays | grep -E '(mCurrentFocus|mFocusedApp).*[[:space:]][[:alnum:]_.]+/[[:alnum:]_.$]+' "
+    '|| { printf \'%s\\n\' "$WINDOW_FOCUS"; exit "$WINDOW_FOCUS_STATUS"; } ;; esac) && ' + CMD_PARSE_CURRENT_APP11
 )
 
 #: Assign focused application identifier to ``CURRENT_APP`` variable for an Android 13+ device
@@ -226,7 +231,8 @@ CMD_RUNNING_APPS = "ps -A | grep u0_a"
 CMD_INSTALLED_APPS = "pm list packages"
 
 #: Determine if the device is on
-CMD_SCREEN_ON = "(dumpsys power | grep 'Display Power' | grep -q 'state=ON' || dumpsys power | grep -q 'mScreenOn=true' || dumpsys display | grep -q 'mScreenState=ON')"
+# Drain the display dump instead of closing its pipe after the first matching line.
+CMD_SCREEN_ON = "(dumpsys power | grep 'Display Power' | grep -q 'state=ON' || dumpsys power | grep -q 'mScreenOn=true' || dumpsys display | grep 'mScreenState=ON' >/dev/null)"
 
 #: Get the "STREAM_MUSIC" block from ``dumpsys audio``
 CMD_STREAM_MUSIC = r"dumpsys audio | grep '\- STREAM_MUSIC:' -A 11"
